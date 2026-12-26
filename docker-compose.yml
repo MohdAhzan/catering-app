@@ -1,0 +1,41 @@
+# Development:  docker compose up -d            (database only, on port 5433)
+# Production:   docker compose --profile full up -d --build   (needs .env, see README)
+name: catering
+services:
+  db:
+    image: postgres:18-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: catering
+      POSTGRES_DB: catering
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-catering}
+    ports: ["127.0.0.1:5433:5432"]
+    volumes: ["db:/var/lib/postgresql"]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U catering"]
+      interval: 5s
+      retries: 10
+
+  api:
+    profiles: [full]
+    build: ./backend
+    restart: unless-stopped
+    depends_on: { db: { condition: service_healthy } }
+    environment:
+      DATABASE_URL: postgres://catering:${DB_PASSWORD:-catering}@db:5432/catering?sslmode=disable&TimeZone=UTC
+      JWT_SECRET: ${JWT_SECRET:-}
+      TRUSTED_PROXIES: 172.16.0.0/12,192.168.0.0/16
+    volumes: ["uploads:/data/uploads"]
+
+  # Gets and renews an HTTPS certificate for DOMAIN by itself. Phones refuse
+  # plain http:// in installed apps, so production needs this or your own proxy.
+  https:
+    profiles: [full]
+    image: caddy:2-alpine
+    restart: unless-stopped
+    depends_on: [api]
+    command: caddy reverse-proxy --from ${DOMAIN:-localhost} --to api:8080
+    ports: ["80:80", "443:443"]
+    volumes: ["caddy:/data"]
+
+volumes: { db: {}, uploads: {}, caddy: {} }
