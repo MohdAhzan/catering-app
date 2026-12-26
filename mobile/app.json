@@ -40,6 +40,16 @@
         }
       ]
     ],
-    "scheme": "cateringmanager"
+    "scheme": "cateringmanager",
+    "extra": {
+      "router": {
+        "asyncRoutes": {
+          "web": true
+        }
+      },
+      "eas": {
+        "projectId": "12f7d8e8-5793-4aca-9d26-f1dde77b19c8"
+      }
+    }
   }
 }
