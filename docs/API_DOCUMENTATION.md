@@ -37,4 +37,4 @@ Lists take `page` and `limit` and return `{data, total}`.
 | `GET /reports/financial/pdf`, `/csv`, `/expenses?category=` | Same options |
 | `GET POST /files`, `GET DELETE /files/:id` | Receipts: multipart `file`, `entity_type`, `entity_id`, `filename`. JPEG, PNG, WebP or PDF, checked from the content |
 
-`client_key` is any unique ID made by the app. Sending the same one twice returns the first record instead of creating another. `GET /health` (no `/api/v1`) reports whether the server and database are up.
+`client_key` is any unique ID made by the app. Sending the same one twice returns the first record instead of creating another. Outside `/api/v1`: `GET /health` says the server is running and never touches the database, so it is safe to ping often. `GET /ready` also checks the database (503 if it is down); it wakes a sleeping database, so call it rarely.

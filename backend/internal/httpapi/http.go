@@ -3,6 +3,7 @@ package httpapi
 
 import (
 	"bytes"
+	"context"
 	"encoding/csv"
 	"errors"
 	"fmt"
@@ -164,17 +165,30 @@ func New(s *app.App) *gin.Engine {
 	})
 	r.NoRoute(func(c *gin.Context) { fail(c, app.NotFound("Page")) })
 
-	r.GET("/health", func(c *gin.Context) {
+	// Is the process up? Pinged every few minutes to keep the host awake, so it
+	// must never touch the database: that would stop a serverless one sleeping
+	// and use up its monthly allowance.
+	health := func(c *gin.Context) { c.JSON(200, gin.H{"status": "ok"}) }
+	// Can it serve requests? Wakes a sleeping database, so check it sparingly.
+	ready := func(c *gin.Context) {
+		ctx, cancel := context.WithTimeout(c.Request.Context(), 10*time.Second)
+		defer cancel()
 		d, err := s.DB.DB()
 		if err == nil {
-			err = d.PingContext(c.Request.Context())
+			err = d.PingContext(ctx)
 		}
 		if err != nil {
+			slog.Error("not ready", "error", err)
 			c.JSON(503, gin.H{"status": "database unavailable"})
 			return
 		}
-		c.JSON(200, gin.H{"status": "ok"})
-	})
+		c.JSON(200, gin.H{"status": "ready"})
+	}
+	// Some uptime monitors send HEAD.
+	for _, m := range []string{http.MethodGet, http.MethodHead} {
+		r.Handle(m, "/health", health)
+		r.Handle(m, "/ready", ready)
+	}
 
 	v1 := r.Group("/api/v1")
 	public(v1, s)

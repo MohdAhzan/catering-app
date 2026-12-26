@@ -38,6 +38,9 @@ func Open(url string) (*gorm.DB, error) {
 	s.SetMaxOpenConns(20)
 	s.SetMaxIdleConns(5)
 	s.SetConnMaxLifetime(30 * time.Minute)
+	// Serverless databases sleep after about 5 idle minutes and drop connections;
+	// let go of ours first so a request never starts on a dead one.
+	s.SetConnMaxIdleTime(4 * time.Minute)
 	return g, nil
 }
 

@@ -60,7 +60,7 @@ npx eas-cli@latest build --platform android --profile preview
 
 ## Free hosting for testing
 
-Render (API, Docker, root directory `backend`, health check `/health`) with Neon (PostgreSQL) works on their free plans. Set `DATABASE_URL` and `JWT_SECRET` on Render. The server sleeps when idle, and **receipt files are lost whenever it sleeps or restarts**, so use this only for testing.
+Render (API, Docker, root directory `backend`, health check `/health`) with Neon (PostgreSQL) works on their free plans. Set `DATABASE_URL` and `JWT_SECRET` on Render. The server sleeps when idle unless something pings `/health` every few minutes; never ping `/ready` that often, because it keeps Neon awake and uses up its free hours. **Receipt files are lost whenever it sleeps or restarts**, so use this only for testing.
 
 ## Put the API online
 
