@@ -86,3 +86,12 @@ export interface Report {
   expense_groups: { group: string; amount: Money }[]; expense_categories: { name: string; group: string; amount: Money; share: string }[];
   largest_expenses: ReportExpense[]; counts: Record<string, number>; events: ReportEvent[]; trend: TrendPoint[]; monthly_trend: TrendPoint[];
 }
+
+export interface BackupStatus {
+  last_at: string | null; last_by: string; files: number; file_bytes: number; files_permanent: boolean; drive_available: boolean;
+  drive: { email: string; automatic: boolean; last_at: string | null; last_full_at: string | null; last_error: string } | null;
+}
+export interface BackupJob {
+  id: string; state: 'working' | 'ready' | 'failed'; step: string; error: string; name: string; size: number;
+  manifest: { files: number; invoices: number; missing_files: string[] } | null;
+}

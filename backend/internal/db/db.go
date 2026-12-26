@@ -7,6 +7,7 @@ import (
 	"io/fs"
 	"log/slog"
 	"os"
+	"slices"
 	"sort"
 	"time"
 
@@ -45,7 +46,20 @@ func Open(url string) (*gorm.DB, error) {
 }
 
 // Migrate applies each new file once, in name order, each in its own transaction.
-func Migrate(g *gorm.DB) error {
+func Migrate(g *gorm.DB) error { return migrate(g, nil) }
+
+// MigrateOnly applies just the named files, to rebuild the tables as they were
+// when a backup was made.
+func MigrateOnly(g *gorm.DB, only []string) error {
+	for _, n := range only {
+		if _, err := fs.Stat(files, n); err != nil {
+			return fmt.Errorf("this backup comes from a newer version of the app (%s)", n)
+		}
+	}
+	return migrate(g, only)
+}
+
+func migrate(g *gorm.DB, only []string) error {
 	names, err := fs.Glob(files, "migrations/*.sql")
 	if err != nil {
 		return err
@@ -55,6 +69,9 @@ func Migrate(g *gorm.DB) error {
 		return err
 	}
 	for _, n := range names {
+		if only != nil && !slices.Contains(only, n) {
+			continue
+		}
 		body, err := files.ReadFile(n)
 		if err != nil {
 			return err

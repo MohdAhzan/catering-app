@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"cateringapp/internal/app"
+	"cateringapp/internal/backup"
 	"cateringapp/internal/models"
 	"cateringapp/internal/pdf"
 
@@ -149,7 +150,7 @@ func init() { // the validator is global to gin, so set it up once
 	}
 }
 
-func New(s *app.App) *gin.Engine {
+func New(s *app.App, b *backup.Service) *gin.Engine {
 	if s.Cfg.Env != "development" {
 		gin.SetMode(gin.ReleaseMode)
 	}
@@ -193,6 +194,7 @@ func New(s *app.App) *gin.Engine {
 	v1 := r.Group("/api/v1")
 	public(v1, s)
 	private(v1.Group("", authenticate(s)), s)
+	backups(v1, v1.Group("", authenticate(s)), b)
 	return r
 }
 
@@ -511,13 +513,12 @@ func private(g *gin.RouterGroup, s *app.App) {
 		return s.Attach(c.Request.Context(), a, c.PostForm("entity_type"), id, c.DefaultPostForm("filename", h.Filename), f)
 	})
 	get("/files/:id", withID(func(c *gin.Context, a *app.Actor, id uuid.UUID) (any, error) {
-		f, path, err := s.File(c.Request.Context(), a, id)
+		f, r, err := s.File(c.Request.Context(), a, id)
 		if err != nil {
 			return nil, err
 		}
-		c.Header("Content-Type", f.ContentType)
-		c.Header("Content-Disposition", mime.FormatMediaType("attachment", map[string]string{"filename": f.Filename}))
-		c.File(path)
+		defer r.Close()
+		c.DataFromReader(200, f.Size, f.ContentType, r, map[string]string{"Content-Disposition": mime.FormatMediaType("attachment", map[string]string{"filename": f.Filename})})
 		return nil, nil
 	}))
 	del("/files/:id", withID(func(c *gin.Context, a *app.Actor, id uuid.UUID) (any, error) {

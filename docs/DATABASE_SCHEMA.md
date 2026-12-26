@@ -21,6 +21,7 @@ PostgreSQL. The source of truth is `backend/internal/db/migrations`. Files run i
 | `invoice_revisions` | Full copy of each version | Append-only |
 | `audit_logs` | Who changed what, before and after | Append-only |
 | `notifications` | In-app messages | |
-| `attachments` | Receipt files | Content is on disk in `UPLOAD_DIR` |
+| `attachments` | Receipt files | Content is in the bucket, or on disk in `UPLOAD_DIR` |
+| `google_drive_links` | Google Drive connected by a person | Access is encrypted; never part of a backup |
 
 Append-only tables have triggers that reject UPDATE, DELETE and TRUNCATE.

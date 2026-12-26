@@ -17,6 +17,7 @@ import (
 	"time"
 
 	"cateringapp/internal/app"
+	"cateringapp/internal/backup"
 	"cateringapp/internal/config"
 	"cateringapp/internal/db"
 
@@ -72,6 +73,7 @@ func TestMain(m *testing.M) {
 type env struct {
 	t     *testing.T
 	s     *app.App
+	b     *backup.Service
 	h     *gin.Engine
 	now   time.Time
 	roles map[string]string
@@ -107,7 +109,8 @@ func setup(t *testing.T) (*env, *client) {
 	e := &env{t: t, now: time.Date(2026, 6, 15, 6, 30, 0, 0, time.UTC), roles: map[string]string{}, cats: map[string]string{}}
 	e.s = app.New(g, config.Config{Env: "test", JWTSecret: strings.Repeat("k", 32), UploadDir: t.TempDir(), AccessTTL: 15 * time.Minute, RefreshTTL: time.Hour * 720})
 	e.s.Now = func() time.Time { return e.now }
-	e.h = New(e.s)
+	e.b = backup.New(e.s)
+	e.h = New(e.s, e.b)
 	var rows []struct{ ID, Name string }
 	g.Raw("SELECT id, key AS name FROM roles").Scan(&rows)
 	for _, r := range rows {

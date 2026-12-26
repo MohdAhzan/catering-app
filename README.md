@@ -60,7 +60,7 @@ npx eas-cli@latest build --platform android --profile preview
 
 ## Free hosting for testing
 
-Render (API, Docker, root directory `backend`, health check `/health`) with Neon (PostgreSQL) works on their free plans. Set `DATABASE_URL` and `JWT_SECRET` on Render. The server sleeps when idle unless something pings `/health` every few minutes; never ping `/ready` that often, because it keeps Neon awake and uses up its free hours. **Receipt files are lost whenever it sleeps or restarts**, so use this only for testing.
+Render (API, Docker, root directory `backend`, health check `/health`) with Neon (PostgreSQL) works on their free plans. Set `DATABASE_URL` and `JWT_SECRET` on Render. The server sleeps when idle unless something pings `/health` every few minutes; never ping `/ready` that often, because it keeps Neon awake and uses up its free hours. **Receipt files are lost whenever it restarts until you turn on file storage**: see [Storage and backups](docs/STORAGE_AND_BACKUPS.md).
 
 ## Put the API online
 
@@ -77,6 +77,8 @@ HTTPS certificates are set up and renewed automatically. To update: take a backu
 Changing `JWT_SECRET` later signs everyone out. Changing `DB_PASSWORD` later in `.env` alone does not change the password inside the existing database.
 
 ## Backups
+
+Partners can save a backup to a phone or their own Google Drive from More → Backup; setup and restoring are in [Storage and backups](docs/STORAGE_AND_BACKUPS.md). The scripts below are for a server you run yourself with Docker.
 
 ```bash
 scripts/backup.sh

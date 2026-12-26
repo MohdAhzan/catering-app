@@ -210,6 +210,9 @@ func (s *App) SendReminders(ctx context.Context) error {
 				}
 			}
 		}
+		if err := s.remindBackup(tx); err != nil {
+			return err
+		}
 		// One reminder per finished event that still has a balance after 3 days.
 		var done []models.Event
 		if err := tx.Where("status = 'completed' AND event_date <= ?", models.NewDate(today.AddDate(0, 0, -3))).Find(&done).Error; err != nil {

@@ -45,6 +45,7 @@ export const menu: { title: string; items: Feature[] }[] = [
     title: 'App',
     items: [
       { title: 'Business settings', icon: 'settings-outline', href: '/settings', any: ['settings.manage'] },
+      { title: 'Backup', sub: 'Save a copy to this phone or Google Drive', icon: 'cloud-upload-outline', href: '/backup', any: ['backups.download'] },
       { title: 'My profile', sub: 'Password and appearance', icon: 'person-outline', href: '/profile', any: [] },
     ],
   },

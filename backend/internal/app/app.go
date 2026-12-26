@@ -14,6 +14,7 @@ import (
 	"cateringapp/internal/config"
 	"cateringapp/internal/finance"
 	"cateringapp/internal/models"
+	"cateringapp/internal/storage"
 
 	"github.com/google/uuid"
 	"github.com/shopspring/decimal"
@@ -22,12 +23,19 @@ import (
 )
 
 type App struct {
-	DB  *gorm.DB
-	Cfg config.Config
-	Now func() time.Time
+	DB    *gorm.DB
+	Cfg   config.Config
+	Store storage.Store
+	Now   func() time.Time
 }
 
-func New(db *gorm.DB, cfg config.Config) *App { return &App{DB: db, Cfg: cfg, Now: time.Now} }
+func New(db *gorm.DB, cfg config.Config) *App {
+	s := &App{DB: db, Cfg: cfg, Now: time.Now, Store: storage.Disk{Dir: cfg.UploadDir, Safe: !cfg.DiskIsTemporary}}
+	if cfg.S3.Endpoint != "" {
+		s.Store = storage.NewS3(cfg.S3)
+	}
+	return s
+}
 
 // ── Errors ──────────────────────────────────────────────────────────────────
 

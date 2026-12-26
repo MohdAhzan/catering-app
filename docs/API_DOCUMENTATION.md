@@ -36,5 +36,10 @@ Lists take `page` and `limit` and return `{data, total}`.
 | `GET /reports/financial` | `preset` or `from` + `to`; `basis=event` or `transaction`; `include_upcoming` |
 | `GET /reports/financial/pdf`, `/csv`, `/expenses?category=` | Same options |
 | `GET POST /files`, `GET DELETE /files/:id` | Receipts: multipart `file`, `entity_type`, `entity_id`, `filename`. JPEG, PNG, WebP or PDF, checked from the content |
+| `GET /backups` | Last backup, file totals, Google Drive state. All `/backups` routes need `backups.download` |
+| `POST /backups` | `to`: `phone` or `drive`; `with_files`. Works in the background; one at a time |
+| `GET /backups/:id`, `/backups/:id/file` | Progress; the ZIP. Only for whoever started it, for one hour |
+| `POST /backups/google/connect`, `PUT DELETE /backups/google` | Google's consent page address; `automatic` on or off; disconnect |
+| `GET /google/callback` | Google returns here. No sign-in: a one-time code ties it to the person who asked |
 
 `client_key` is any unique ID made by the app. Sending the same one twice returns the first record instead of creating another. Outside `/api/v1`: `GET /health` says the server is running and never touches the database, so it is safe to ping often. `GET /ready` also checks the database (503 if it is down); it wakes a sleeping database, so call it rarely.

@@ -21,19 +21,49 @@ export async function openFile(path: string, name: string, how: 'share' | 'view'
     setTimeout(() => URL.revokeObjectURL(a.href), 60_000);
     return;
   }
-  await request('/me'); // renews an expired sign-in before the native download
-  const { uri, headers } = await fileSource(path);
-  const dir = new Directory(Paths.cache, 'shared');
-  dir.create({ idempotent: true, intermediates: true });
-  const target = new File(dir, name.replace(/[^\w.\- ]/g, '_'));
-  if (target.exists) target.delete();
-  const file = await File.downloadFileAsync(uri, target, { headers });
+  const file = await fetchFile(path, name);
   if (how === 'view') {
     try {
       return await file.preview({ title: name });
     } catch { /* no viewer for this type: offer to share it instead */ }
   }
   await Sharing.shareAsync(file.uri);
+}
+
+/** Downloads a private file into the app's own temporary folder. */
+async function fetchFile(path: string, name: string): Promise<File> {
+  await request('/me'); // renews an expired sign-in before the native download
+  const { uri, headers } = await fileSource(path);
+  const dir = new Directory(Paths.cache, 'shared');
+  dir.create({ idempotent: true, intermediates: true });
+  const target = new File(dir, name.replace(/[^\w.\- ]/g, '_'));
+  if (target.exists) target.delete();
+  return File.downloadFileAsync(uri, target, { headers });
+}
+
+/**
+ * Lets the person choose a folder on an Android phone. Undefined where there is
+ * no such chooser (iPhone, browser); null if they backed out.
+ */
+export async function chooseFolder(): Promise<Directory | null | undefined> {
+  if (Platform.OS !== 'android') return undefined;
+  try {
+    return await Directory.pickDirectoryAsync();
+  } catch {
+    return null;
+  }
+}
+
+/** Saves a private file into a chosen folder, or offers the ways this device has. */
+export async function saveFile(path: string, name: string, folder?: Directory) {
+  if (!folder) return openFile(path, name);
+  const file = await fetchFile(path, name);
+  try {
+    await file.copy(folder);
+    if (!folder.list().some((x) => x.name === file.name)) throw new Error('The backup could not be saved in that folder. Try another one.');
+  } finally {
+    file.delete(); // no second copy of the business left in the app
+  }
 }
 
 export interface Picked { uri: string; name: string; type: string; file?: Blob }

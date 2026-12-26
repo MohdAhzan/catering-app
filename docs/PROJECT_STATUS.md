@@ -15,6 +15,8 @@ Last updated: 26 December 2026. **Current phase:** built and tested on a compute
 | Profit and cash reports, PDF and CSV | API tests against hand-worked figures, browser |
 | Activity log, in-app notifications, settings | API tests; activity log also in browser |
 | All pages, light and dark, 320 and 390 px wide | Opened as partner, admin and event manager in a browser |
+| Permanent file storage | API tests against a local S3-compatible server, browser. **Not yet against Neon itself** |
+| Backup and restore: phone/computer and Google Drive | Restored into an empty database and compared row by row; Drive tested against an imitation of Google. **Not yet with a real Google account or on a phone** |
 | Production Docker setup with HTTPS, backup, restore | Run once end to end on a computer |
 
 ## Partial
@@ -24,6 +26,7 @@ Last updated: 26 December 2026. **Current phase:** built and tested on a compute
 
 ## Pending
 
+- GST with an on/off switch (next)
 - Your own app identifier in `mobile/app.json`, store accounts and listings
 - Server and domain
 - Push notifications (messages appear only inside the app)
@@ -43,10 +46,11 @@ None known.
 ## Database changes
 
 - `0001_init.sql` all tables · `0002_defaults.sql` permissions, roles, starter categories and units
+- `0003_backups.sql` backup permission, Google Drive connections (only adds; the previous version still runs on it)
 
 ## API changes
 
-- First version. See API_DOCUMENTATION.md.
+- First version, plus `/backups` and `/google/callback`. See API_DOCUMENTATION.md.
 
 ## Business rules assumed (please confirm)
 

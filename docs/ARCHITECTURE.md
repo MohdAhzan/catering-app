@@ -4,19 +4,21 @@
 mobile/   Expo app (Android, iPhone; browser build for development)
    │ HTTPS + JSON, short-lived access token
 backend/  Go API  ──  PostgreSQL
-   └ receipts on disk, served only through permission checks
+   └ receipts in a private bucket (or on disk), served only through permission checks
 ```
 
 ## Backend
 
 | Package | Job |
 |---|---|
-| `cmd/server` | Start-up, migrations, `create-partner`, `seed-demo`, hourly jobs |
+| `cmd/server` | Start-up, migrations, `create-partner`, `seed-demo`, `restore-backup`, `check-backup`, `set-password`, hourly jobs |
 | `internal/finance` | Pure money and date-period rules. No database. **Every formula lives here.** |
 | `internal/app` | Business operations: permissions, transactions, audit entries |
 | `internal/httpapi` | Routes, input checks, error format |
 | `internal/models` | Table structs |
 | `internal/db` | Connection and SQL migrations |
+| `internal/storage` | Uploaded files: disk or S3-compatible bucket |
+| `internal/backup` | Backup ZIP, restore, Google Drive |
 | `internal/pdf` | Invoice and report PDFs |
 
 Services use GORM directly; there is no repository layer. Configuration is plain environment variables. Wiring is done by hand in `main.go`.
