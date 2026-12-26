@@ -44,12 +44,23 @@ The app finds the API on the computer that serves it. If sign-in says it can't r
 ```bash
 npx eas-cli@latest login
 npx eas-cli@latest init
-npx eas-cli@latest build:configure
 npx eas-cli@latest env:set --name EXPO_PUBLIC_API_URL --value https://api.yourdomain.com --environment production --visibility plaintext
 npx eas-cli@latest build --platform all --profile production
 ```
 
 iPhone builds need an Apple Developer account and Play Store releases a Google Play account; both are paid. No Mac is needed.
+
+### Test APK for Android phones
+
+`preview` in `mobile/eas.json` builds an APK that installs straight from a link, no Play Store needed. Set the address for `--environment preview`, then:
+
+```bash
+npx eas-cli@latest build --platform android --profile preview
+```
+
+## Free hosting for testing
+
+Render (API, Docker, root directory `backend`, health check `/health`) with Neon (PostgreSQL) works on their free plans. Set `DATABASE_URL` and `JWT_SECRET` on Render. The server sleeps when idle, and **receipt files are lost whenever it sleeps or restarts**, so use this only for testing.
 
 ## Put the API online
 

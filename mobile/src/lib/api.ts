@@ -47,15 +47,26 @@ async function drop() {
   setUser(null);
 }
 
+/** How many requests are taking unusually long; the app shows a note while any are. */
+export const useSlow = create<{ n: number }>(() => ({ n: 0 }));
+const addSlow = (d: number) => useSlow.setState((s) => ({ n: s.n + d }));
+
+// Free hosting puts an idle server to sleep, and waking it takes about a minute.
+const PATIENCE = 100_000;
+
 async function call(path: string, init: RequestInit = {}): Promise<Response> {
   const abort = new AbortController();
-  const timer = setTimeout(() => abort.abort(), 30_000);
+  const timer = setTimeout(() => abort.abort(), PATIENCE);
+  let slow = false;
+  const note = setTimeout(() => { slow = true; addSlow(1); }, 5_000);
   try {
     return await fetch(API + path, { ...init, signal: abort.signal, headers: { ...init.headers, ...(access ? { Authorization: `Bearer ${access}` } : {}) } });
   } catch {
     throw new ApiError(0, "Can't reach the server. Check your connection and try again.");
   } finally {
     clearTimeout(timer);
+    clearTimeout(note);
+    if (slow) addSlow(-1);
   }
 }
 

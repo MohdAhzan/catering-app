@@ -3,6 +3,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { create } from 'zustand';
+import { useSlow } from '@/lib/api';
 import { Button, Icon, IconButton, Row, T } from './base';
 import { Field } from './inputs';
 import { gap, MAX_WIDTH, radius, useTheme } from './theme';
@@ -61,12 +62,15 @@ function Toast() {
   const { c } = useTheme();
   const inset = useSafeAreaInsets();
   const t = useToast();
-  if (t.n <= t.gone) return null;
+  const slow = useSlow((s) => s.n > 0);
+  const fresh = t.n > t.gone;
+  if (!fresh && !slow) return null;
+  const bad = fresh && t.bad;
   return (
     <View pointerEvents="none" style={{ position: 'absolute', top: inset.top + gap.s, left: gap.l, right: gap.l, alignItems: 'center' }}>
-      <View accessibilityLiveRegion="polite" accessibilityRole="alert" style={{ flexDirection: 'row', gap: gap.s, alignItems: 'center', backgroundColor: t.bad ? c.bad : c.brand, borderRadius: radius.s, paddingHorizontal: gap.l, paddingVertical: gap.m, maxWidth: 480 }}>
-        <Icon name={t.bad ? 'alert-circle' : 'checkmark-circle'} size={20} color={c.onBrand} />
-        <T tone="onBrand" style={{ flexShrink: 1, fontWeight: '500' }}>{t.text}</T>
+      <View accessibilityLiveRegion="polite" accessibilityRole="alert" style={{ flexDirection: 'row', gap: gap.s, alignItems: 'center', backgroundColor: bad ? c.bad : c.brand, borderRadius: radius.s, paddingHorizontal: gap.l, paddingVertical: gap.m, maxWidth: 480 }}>
+        <Icon name={bad ? 'alert-circle' : fresh ? 'checkmark-circle' : 'time-outline'} size={20} color={c.onBrand} />
+        <T tone="onBrand" style={{ flexShrink: 1, fontWeight: '500' }}>{fresh ? t.text : 'Waiting for the server. If it was asleep, this can take a minute.'}</T>
       </View>
     </View>
   );
