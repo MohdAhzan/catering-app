@@ -290,6 +290,22 @@ func (s *App) SaveSettings(ctx context.Context, a *Actor, in models.BusinessSett
 		if err := forUpdate(tx).First(&before, 1).Error; err != nil {
 			return err
 		}
+		in.GSTEnabled, in.GSTRate, in.GSTInclusive, in.GSTSAC = before.GSTEnabled, before.GSTRate, before.GSTInclusive, before.GSTSAC
+		if in.InvoiceLayout == "" {
+			in.InvoiceLayout = before.InvoiceLayout
+		}
+		if in.PaymentDetails == nil {
+			in.PaymentDetails = before.PaymentDetails
+		}
+		if in.Signatory == nil {
+			in.Signatory = before.Signatory
+		}
+		if err := oneOf("Invoice layout", in.InvoiceLayout, InvoiceLayouts...); err != nil {
+			return err
+		}
+		if err := gstReady(in); err != nil {
+			return err
+		}
 		if err := tx.Save(&in).Error; err != nil {
 			return err
 		}

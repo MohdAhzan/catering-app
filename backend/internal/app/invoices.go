@@ -29,6 +29,7 @@ type InvoiceDoc struct {
 	Subtotal      decimal.Decimal `json:"subtotal"`
 	Additional    decimal.Decimal `json:"additional_charges"`
 	Discount      decimal.Decimal `json:"discount"`
+	GST           *InvoiceGST     `json:"gst,omitempty"`
 	Total         decimal.Decimal `json:"total"`
 	Advances      decimal.Decimal `json:"advances"`
 	OtherPayments decimal.Decimal `json:"other_payments"`
@@ -37,6 +38,9 @@ type InvoiceDoc struct {
 	Terms         string          `json:"terms"`
 	Notes         string          `json:"notes"`
 	Footer        string          `json:"footer"`
+	// Left out when empty, so invoices made before these existed don't look changed.
+	PaymentDetails string `json:"payment_details,omitempty"`
+	Signatory      string `json:"signatory,omitempty"`
 }
 type InvoiceParty struct {
 	Name    string `json:"name"`
@@ -78,10 +82,11 @@ func (s *App) buildInvoice(tx *gorm.DB, e *models.Event, number string, date mod
 	}
 	d := &InvoiceDoc{Number: number, InvoiceDate: date,
 		Business: InvoiceParty{st.BusinessName, st.Address, st.Phone, st.Email, st.TaxID},
-		Customer: InvoiceParty{Name: c.Name, Address: c.Address, Phone: c.Phone, Email: c.Email},
+		Customer: InvoiceParty{Name: c.Name, Address: c.Address, Phone: c.Phone, Email: c.Email, TaxID: c.TaxID},
 		Event:    InvoiceEvent{e.Name, e.EventDate, e.Location, e.Guests},
 		Pricing:  f.PriceSource, Lines: []InvoiceLine{}, Subtotal: f.BaseAmount, Additional: f.AdditionalCharges, Discount: f.Discount,
-		Total: f.NetRevenue, Balance: f.NetRevenue.Sub(f.Collected), Terms: terms, Notes: notes, Footer: st.InvoiceFooter}
+		GST: invoiceGST(st, e, f), Total: f.Total, Balance: f.Total.Sub(f.Collected), Terms: terms, Notes: notes, Footer: st.InvoiceFooter,
+		PaymentDetails: text(st.PaymentDetails), Signatory: text(st.Signatory)}
 	for _, it := range items {
 		d.Lines = append(d.Lines, InvoiceLine{it.Name, it.Unit, it.Quantity, it.UnitPrice, it.Total})
 	}
@@ -139,6 +144,13 @@ func flatten(path string, v any, out map[string]any, keys *[]string) {
 		out[path] = v
 		*keys = append(*keys, path)
 	}
+}
+
+func text(s *string) string {
+	if s == nil {
+		return ""
+	}
+	return strings.TrimSpace(*s)
 }
 
 func fiscalYear(t time.Time) string { // India: April to March

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { addDays, cleanDecimal, day, inr, inrShort, range, relativeDay } from './format.ts';
+import { addDays, cleanDecimal, day, inr, inrShort, range, relativeDay, clock, parseTime } from './format.ts';
 
 test('rupees use Indian grouping and stay exact', () => {
   assert.equal(inr('1234567.5'), '₹12,34,567.50');
@@ -26,4 +26,11 @@ test('dates never drift with the timezone', () => {
   assert.equal(range('2026-01-01', '2026-12-31'), '2026');
   assert.equal(range('2026-02-03', '2026-02-09'), '3 Feb – 9 Feb 2026');
   assert.equal(relativeDay('2026-03-01', '2026-02-28'), 'Tomorrow');
+});
+
+test('times as people type them', () => {
+  for (const [a, b] of Object.entries({ '8': '08:00', '8:30': '08:30', '0830': '08:30', '6 pm': '18:00', '6.30PM': '18:30', '12am': '00:00', '12 p.m.': '12:00', '23:59': '23:59' })) assert.equal(parseTime(a), b, a);
+  for (const x of ['', '24', '8:75', 'noon', '13 pm', '0 am', '8:3']) assert.equal(parseTime(x), null, x);
+  assert.equal(clock('18:30'), '6:30 pm');
+  assert.equal(clock('00:00'), '12 am');
 });

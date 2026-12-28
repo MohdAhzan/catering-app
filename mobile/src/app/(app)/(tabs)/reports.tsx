@@ -7,7 +7,7 @@ import { day, isZero, range } from '@/lib/format';
 import { periodQuery, usePeriod } from '@/lib/period';
 import type { Report } from '@/lib/types';
 import { Amount, Badge, Button, Card, Empty, Item, Line, LinkText, Load, Row, Screen, Section, T } from '@/ui/base';
-import { Shares, TrendChart } from '@/ui/charts';
+import { Donut, TrendChart } from '@/ui/charts';
 import { Segments, Toggle } from '@/ui/inputs';
 import { attempt } from '@/ui/overlays';
 import { Bell, Compared, PeriodButton, useCan } from '@/ui/shared';
@@ -50,9 +50,10 @@ export default function Reports() {
             {r.totals.margin && !cash ? <Line k="Profit margin">{r.totals.margin + '%'}</Line> : null}
             <Compared before={r.previous} label={range(r.previous_from, r.previous_to)} />
           </Card>
-          {r.trend.length > 1 ? <Section title="Over this period"><Card><TrendChart data={r.trend} labels={r.labels} /></Card></Section> : null}
+          {r.trend.length > 1 ? <Section title="Over this period"><Card><TrendChart choose data={r.trend} labels={r.labels} /></Card></Section> : null}
+          <Card flush><Item icon="bar-chart-outline" title="Price and profit" sub="Per guest, item, customer and type of event" last onPress={() => router.push('/insights')} /></Card>
           <Section title={cash ? 'Money out, by category' : 'Expenses by category'} action={r.expense_categories.length ? <LinkText onPress={() => router.push('/report-expenses')}>See all</LinkText> : undefined}>
-            <Card>{r.expense_categories.length ? <Shares rows={r.expense_categories} onPress={(n) => router.push(`/report-expenses?category=${encodeURIComponent(n)}`)} /> : <Empty icon="receipt-outline" title="No expenses in this period" />}</Card>
+            <Card>{r.expense_categories.length ? <Donut rows={r.expense_categories} total={r.totals.total_expenses} label={r.labels.expenses} onPress={(n) => router.push(`/report-expenses?category=${encodeURIComponent(n)}`)} /> : <Empty icon="receipt-outline" title="No expenses in this period" />}</Card>
           </Section>
           <Section title="Payments received">
             <Card>
@@ -66,6 +67,18 @@ export default function Reports() {
               {cash ? null : <><Line k="Additional charges"><Amount v={r.additional_charges} /></Line><Line k="Discounts given"><Amount v={r.discounts} /></Line></>}
             </Card>
           </Section>
+          {r.gst ? (
+            <Section title="GST on issued invoices">
+              <Card>
+                <Line k="Taxable value"><Amount v={r.gst.taxable} /></Line>
+                {isZero(r.gst.cgst) ? null : <><Line k="CGST"><Amount v={r.gst.cgst} /></Line><Line k="SGST"><Amount v={r.gst.sgst} /></Line></>}
+                {isZero(r.gst.igst) ? null : <Line k="IGST"><Amount v={r.gst.igst} /></Line>}
+                <Line k="Total GST" strong><Amount v={r.gst.gst} /></Line>
+                {r.gst.not_invoiced ? <T kind="small" tone="warn">{r.gst.not_invoiced === 1 ? '1 finished GST event has' : `${r.gst.not_invoiced} finished GST events have`} no issued invoice yet, so {r.gst.not_invoiced === 1 ? 'it is' : 'they are'} not in this figure.</T> : null}
+                <T kind="small" tone="dim">{cash ? 'Money in includes GST collected from customers.' : 'By invoice date. GST is not part of revenue or profit.'} The Excel file lists every invoice for your accountant.</T>
+              </Card>
+            </Section>
+          ) : null}
           <Section title="Events">
             <Card>
               {([['Total', 'total'], ['Enquiries', 'enquiries'], ['Confirmed', 'confirmed'], ['In progress', 'in_progress'], ['Completed', 'completed'], ['Cancelled', 'cancelled'], ['Made a profit', 'profitable'], ['Made a loss', 'loss_making'], ['Fully paid', 'fully_paid'], ['Partly paid', 'partially_paid'], ['Unpaid', 'unpaid']] as const)

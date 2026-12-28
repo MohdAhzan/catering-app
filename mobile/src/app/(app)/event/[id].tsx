@@ -75,11 +75,16 @@ function Overview({ e }: { e: EventView }) {
           <Line k={f.price_source === 'agreed' ? 'Agreed price' : e.status === 'cancelled' ? 'Cancellation fee' : 'Price from items'}><Amount v={f.base_amount} /></Line>
           {isZero(f.additional_charges) ? null : <Line k="Additional charges"><Amount v={f.additional_charges} /></Line>}
           {isZero(f.discount) ? null : <Line k="Discount"><Amount v={'-' + f.discount} /></Line>}
+          {f.gst_rate && f.gst_inclusive ? <Line k={`GST ${f.gst_rate}% included`}><Amount v={'-' + f.gst} /></Line> : null}
           <Line k="Revenue" strong><Amount v={f.net_revenue} /></Line>
           <Line k="Expenses"><Amount v={f.expenses} /></Line>
           <Line k={f.is_actual ? 'Profit' : 'Estimated profit'} strong><Amount v={f.profit} kind="title" signed /></Line>
           {f.margin ? <Line k="Margin">{f.margin + '%'}</Line> : null}
           <View style={{ height: 1, backgroundColor: c.line }} />
+          {f.gst_rate ? <>
+            {isZero(f.igst) ? <><Line k="CGST"><Amount v={f.cgst} /></Line><Line k="SGST"><Amount v={f.sgst} /></Line></> : <Line k="IGST"><Amount v={f.igst} /></Line>}
+            <Line k="Customer pays, with GST" strong><Amount v={f.total} /></Line>
+          </> : null}
           <Line k="Customer has paid"><Amount v={f.collected} /></Line>
           {isZero(f.refund_due) ? <Line k="Still owed" strong><Amount v={f.outstanding} tone={isZero(f.outstanding) ? 'good' : 'warn'} /></Line> : <Line k="Refund due to customer" strong><Amount v={f.refund_due} tone="bad" /></Line>}
           {f.price_source === 'agreed' && !isZero(f.items_total) && f.items_total !== f.base_amount && !ended ? <T kind="small" tone="dim">Items at list price come to {inr(f.items_total)}. The agreed price is used.</T> : null}
@@ -97,10 +102,12 @@ function Overview({ e }: { e: EventView }) {
             : <Item icon="document-text-outline" title="Create invoice" sub="Made from this event's items, price and payments" last onPress={() => void attempt(async () => router.push(`/invoice/${(await make.run()).id}`))} />}
         </Card>
       ) : null}
+      <Card flush><Item icon="alarm-outline" title="Remind me" sub="Set a reminder for this event" last onPress={() => router.push(`/reminder-form?eventId=${e.id}`)} /></Card>
       <Section title="Details">
         <Card>
           <Line k="Customer"><LinkText onPress={() => (can('customers.view') ? router.push(`/customer/${e.customer_id}`) : undefined)}>{e.customer_name}</LinkText></Line>
           {e.customer_phone ? <Row style={{ justifyContent: 'space-between' }}><T tone="dim">{e.customer_phone}</T><Button kind="quiet" icon="call-outline" title="Call" onPress={() => void Linking.openURL(`tel:${e.customer_phone}`).catch(() => toast("This device can't make calls", true))} /></Row> : null}
+          {e.location ? <Line k="Venue">{e.location}</Line> : null}
           {e.event_type ? <Line k="Type">{e.event_type}</Line> : null}
           {e.guests ? <Line k="Guests">{String(e.guests)}</Line> : null}
           {e.admin ? <Line k="Administrator">{e.admin.name}</Line> : null}
@@ -180,7 +187,7 @@ function Payments({ e }: { e: EventView }) {
   const f = e.financials;
   return (
     <Load q={q}>
-      {f ? <Card><Line k="Price"><Amount v={f.net_revenue} /></Line><Line k="Paid"><Amount v={f.collected} /></Line><Line k={isZero(f.refund_due) ? 'Still owed' : 'Refund due'} strong><Amount v={isZero(f.refund_due) ? f.outstanding : f.refund_due} kind="title" /></Line></Card> : null}
+      {f ? <Card><Line k={f.gst_rate ? 'Price with GST' : 'Price'}><Amount v={f.total} /></Line><Line k="Paid"><Amount v={f.collected} /></Line><Line k={isZero(f.refund_due) ? 'Still owed' : 'Refund due'} strong><Amount v={isZero(f.refund_due) ? f.outstanding : f.refund_due} kind="title" /></Line></Card> : null}
       <Card flush>
         {rows.length ? rows.map((p, i) => (
           <Item key={p.id} title={p.kind === 'reversal' ? 'Correction' : label(p.kind)} last={i === rows.length - 1} dim={!!p.reversed_by_id || p.kind === 'reversal'}

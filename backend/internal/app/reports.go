@@ -137,6 +137,7 @@ type Report struct {
 	Events          []ReportEvent     `json:"events"`
 	Trend           []TrendPoint      `json:"trend"`
 	Monthly         []TrendPoint      `json:"monthly_trend"` // the 6 months ending with this period
+	GST             *GSTReport        `json:"gst"`           // null when there is none
 	used            []ReportExpense
 }
 
@@ -216,6 +217,11 @@ func (l *ledger) slice(p finance.Period, basis string, upcoming bool) (Totals, [
 	var used []ReportExpense
 	for _, x := range l.expenses {
 		if !p.Contains(x.Date.Time) || (basis == BasisEvent && x.EventID != nil && !counted[*x.EventID]) {
+			continue
+		}
+		// GST was never counted as income, so handing it over is not a cost. It
+		// is still money that left, so the cash view shows it.
+		if basis == BasisEvent && x.Grp == groupGST {
 			continue
 		}
 		used = append(used, x)
@@ -359,6 +365,9 @@ func (s *App) buildReport(tx *gorm.DB, q ReportQuery, p finance.Period, today ti
 	}
 	if err := tx.Raw(`SELECT coalesce(sum(x.amount), 0) FROM expenses x LEFT JOIN events e ON e.id = x.event_id
 		WHERE x.deleted_at IS NULL AND e.deleted_at IS NULL AND x.paid_date IS NULL AND x.expense_date <= ?`, r.To).Row().Scan(&r.UnpaidExpenses); err != nil {
+		return nil, err
+	}
+	if r.GST, err = gstReport(tx, r); err != nil {
 		return nil, err
 	}
 	r.ReceivableNow, err = receivable(tx)

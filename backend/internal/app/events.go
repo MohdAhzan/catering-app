@@ -44,6 +44,7 @@ type EventView struct {
 	Managers        []Person              `json:"managers"`
 	AgreedAmount    *decimal.Decimal      `json:"agreed_amount,omitempty"`
 	CancellationFee *decimal.Decimal      `json:"cancellation_fee,omitempty"`
+	GST             *EventGST             `json:"gst,omitempty"`
 	Financials      *finance.EventSummary `json:"financials,omitempty"`
 	CreatedAt       time.Time             `json:"created_at"`
 	UpdatedAt       time.Time             `json:"updated_at"`
@@ -81,8 +82,12 @@ func loadInputs(tx *gorm.DB, events []models.Event) (map[uuid.UUID]finance.Event
 	ids := make([]uuid.UUID, len(events))
 	for i, e := range events {
 		ids[i] = e.ID
-		out[e.ID] = finance.EventInput{Status: e.Status, Agreed: e.AgreedAmount, Discount: e.Discount,
+		in := finance.EventInput{Status: e.Status, Agreed: e.AgreedAmount, Discount: e.Discount,
 			Additional: e.AdditionalCharges, CancellationFee: e.CancellationFee}
+		if e.GSTRate != nil {
+			in.GST = &finance.GST{Rate: *e.GSTRate, Inclusive: e.GSTInclusive, Interstate: e.GSTInterstate}
+		}
+		out[e.ID] = in
 	}
 	type sum struct {
 		EventID uuid.UUID
@@ -183,6 +188,10 @@ func (s *App) views(tx *gorm.DB, a *Actor, events []models.Event) ([]EventView, 
 			f := finance.Event(inputs[e.ID])
 			fee := e.CancellationFee
 			v.Financials, v.AgreedAmount, v.CancellationFee = &f, e.AgreedAmount, &fee
+			v.GST = &EventGST{Inclusive: e.GSTInclusive, State: e.GSTState}
+			if e.GSTRate != nil {
+				v.GST.Enabled, v.GST.Rate = true, *e.GSTRate
+			}
 		}
 		out[i] = v
 	}
@@ -275,6 +284,7 @@ type EventInput struct {
 	AgreedAmount      *decimal.Decimal `json:"agreed_amount"`
 	Discount          decimal.Decimal  `json:"discount"`
 	AdditionalCharges decimal.Decimal  `json:"additional_charges"`
+	GST               *EventGST        `json:"gst"`        // absent: business default, or unchanged
 	Status            string           `json:"status"`     // create only
 	ManagerID         *uuid.UUID       `json:"manager_id"` // create only
 	Version           int              `json:"version"`    // update: the version the editor saw
@@ -311,7 +321,7 @@ func (s *App) CreateEvent(ctx context.Context, a *Actor, in EventInput) (*EventV
 	if err := oneOf("Status", in.Status, finance.Inquiry, finance.Quotation, finance.Confirmed, finance.InProgress); err != nil {
 		return nil, err
 	}
-	if !a.Can("events.view_financials") && (in.AgreedAmount != nil || !in.Discount.IsZero() || !in.AdditionalCharges.IsZero()) {
+	if !a.Can("events.view_financials") && (in.AgreedAmount != nil || in.GST != nil || !in.Discount.IsZero() || !in.AdditionalCharges.IsZero()) {
 		return nil, forbidden()
 	}
 	e := models.Event{CustomerID: in.CustomerID, Status: in.Status, Version: 1, CreatedBy: a.ID()}
@@ -325,6 +335,9 @@ func (s *App) CreateEvent(ctx context.Context, a *Actor, in EventInput) (*EventV
 	err := s.tx(ctx, func(tx *gorm.DB) error {
 		if err := tx.First(&models.Customer{}, "id = ?", in.CustomerID).Error; err != nil {
 			return orNotFound(err, "Customer")
+		}
+		if err := setGST(tx, &e, in.GST); err != nil {
+			return err
 		}
 		if err := tx.Omit(clause.Associations).Create(&e).Error; err != nil {
 			return err
@@ -402,6 +415,10 @@ func (s *App) UpdateEvent(ctx context.Context, a *Actor, id uuid.UUID, in EventI
 			}
 			if !a.Can("events.view_financials") { // can't see prices, so can't blank them either
 				e.AgreedAmount, e.Discount, e.AdditionalCharges = agreed, disc, add
+			} else if in.GST != nil {
+				if err := setGST(tx, e, in.GST); err != nil {
+					return err
+				}
 			}
 			if err := checkPrice(tx, e); err != nil {
 				return err

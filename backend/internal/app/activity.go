@@ -154,6 +154,9 @@ type NotificationList struct {
 }
 
 func (s *App) Notifications(ctx context.Context, a *Actor, p Page) (*NotificationList, error) {
+	if err := s.dueReminders(s.db(ctx), a); err != nil {
+		return nil, err
+	}
 	out := NotificationList{Data: []models.Notification{}}
 	q := s.db(ctx).Model(&models.Notification{}).Where("user_id = ?", a.ID())
 	if err := q.Session(&gorm.Session{}).Where("read_at IS NULL").Count(&out.Unread).Error; err != nil {
@@ -198,7 +201,8 @@ func (s *App) SendReminders(ctx context.Context) error {
 		}
 		for _, e := range soon {
 			var ids []uuid.UUID
-			if err := tx.Raw(`SELECT id FROM users WHERE is_active AND (id = ? OR id IN (SELECT user_id FROM event_assignments WHERE event_id = ? AND unassigned_at IS NULL))`,
+			if err := tx.Raw(`SELECT id FROM users WHERE is_active AND (id = ? OR id IN (SELECT user_id FROM event_assignments WHERE event_id = ? AND unassigned_at IS NULL))
+				AND NOT EXISTS (SELECT 1 FROM reminder_settings rs WHERE rs.user_id = users.id AND NOT (rs.day_before OR rs.same_day))`,
 				e.AdminID, e.ID).Scan(&ids).Error; err != nil {
 				return err
 			}

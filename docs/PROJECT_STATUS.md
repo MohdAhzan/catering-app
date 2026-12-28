@@ -1,6 +1,6 @@
 # Project status
 
-Last updated: 26 December 2026. **Current phase:** built and tested on a computer; next is testing on real phones.
+Last updated: 28 December 2026. **Current phase:** built and tested on a computer; next is testing on real phones.
 
 ## Completed and checked
 
@@ -17,6 +17,10 @@ Last updated: 26 December 2026. **Current phase:** built and tested on a compute
 | All pages, light and dark, 320 and 390 px wide | Opened as partner, admin and event manager in a browser |
 | Permanent file storage | API tests against a local S3-compatible server, browser. **Not yet against Neon itself** |
 | Backup and restore: phone/computer and Google Drive | Restored into an empty database and compared row by row; Drive tested against an imitation of Google. **Not yet with a real Google account or on a phone** |
+| GST: switch, both price types, CGST + SGST or IGST, invoice, report | Calculation tests on 60,000 amounts, API tests, browser, PDF viewed. **Not reviewed by an accountant** |
+| Invoice layouts (4), logo, company details, in-app view | Every layout tested for missing text and marks off the page; browser, PDF viewed |
+| Reminders: settings, own reminders, schedule | API tests, browser. **The phone's own notifications have not been seen on a phone** |
+| Charts and the Price and profit page | API tests for the figures, browser |
 | Production Docker setup with HTTPS, backup, restore | Run once end to end on a computer |
 
 ## Partial
@@ -26,15 +30,15 @@ Last updated: 26 December 2026. **Current phase:** built and tested on a compute
 
 ## Pending
 
-- GST with an on/off switch (next)
 - Your own app identifier in `mobile/app.json`, store accounts and listings
 - Server and domain
-- Push notifications (messages appear only inside the app)
+- Push notifications sent from the server (needs a Firebase account)
 
 ## Known limitations
 
-- **No GST calculation.** A GSTIN can be printed on invoices, but no tax is added or split out.
+- **GST** covers sales only: one rate per event, no e-invoices, credit notes or tax due on advances. See [GST](GST.md).
 - Invoice PDFs can't show Malayalam, Hindi or other Indian scripts yet.
+- Reminders are set on the phone when the app is opened. A change made by someone else reaches this phone's reminders the next time it opens the app. Android may show one some minutes late to save battery.
 - Rupees only. Needs a connection; there is no offline mode.
 - No "forgot password" email. An administrator sets a new one.
 - Failed sign-in limits are per server process.
@@ -47,6 +51,8 @@ None known.
 
 - `0001_init.sql` all tables · `0002_defaults.sql` permissions, roles, starter categories and units
 - `0003_backups.sql` backup permission, Google Drive connections (only adds; the previous version still runs on it)
+- `0004_gst.sql` GST settings, GST on events, customer GSTIN (only adds; existing events get no GST)
+- `0005_invoice_layouts_reminders.sql` layout, payment details, signatory, logo, reminders (only adds)
 
 ## API changes
 

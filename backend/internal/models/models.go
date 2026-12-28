@@ -68,6 +68,38 @@ type BusinessSettings struct {
 	PaymentTerms  string    `json:"payment_terms" binding:"max=1000"`
 	InvoiceFooter string    `json:"invoice_footer" binding:"max=300"`
 	UpdatedAt     time.Time `json:"updated_at"`
+	// Changed only through the GST settings, never by saving the fields above.
+	GSTEnabled   bool            `json:"gst_enabled"`
+	GSTRate      decimal.Decimal `json:"gst_rate"`
+	GSTInclusive bool            `json:"gst_inclusive"`
+	GSTSAC       string          `gorm:"column:gst_sac" json:"gst_sac"`
+	// Absent when saving = leave as it is; older apps don't send these.
+	InvoiceLayout  string  `json:"invoice_layout"`
+	PaymentDetails *string `json:"payment_details" binding:"omitempty,max=500"`
+	Signatory      *string `json:"signatory" binding:"omitempty,max=120"`
+}
+
+type Reminder struct {
+	Base
+	UserID    uuid.UUID  `json:"-"`
+	EventID   *uuid.UUID `json:"event_id"`
+	Title     string     `json:"title"`
+	Note      string     `json:"note"`
+	RemindAt  time.Time  `json:"remind_at"`
+	DoneAt    *time.Time `json:"done_at"`
+	CreatedAt time.Time  `json:"created_at"`
+	UpdatedAt time.Time  `json:"updated_at"`
+}
+
+type ReminderSettings struct {
+	UserID     uuid.UUID `gorm:"primaryKey" json:"-"`
+	AtTime     string    `json:"at_time"`
+	WeekBefore bool      `json:"week_before"`
+	DayBefore  bool      `json:"day_before"`
+	SameDay    bool      `json:"same_day"`
+	Payments   bool      `json:"payments"`
+	Completion bool      `json:"completion"`
+	Bills      bool      `json:"bills"`
 }
 
 type Customer struct {
@@ -77,6 +109,7 @@ type Customer struct {
 	Email     string         `json:"email"`
 	Address   string         `json:"address"`
 	Notes     string         `json:"notes"`
+	TaxID     string         `json:"tax_id"`
 	CreatedAt time.Time      `json:"created_at"`
 	UpdatedAt time.Time      `json:"updated_at"`
 	DeletedAt gorm.DeletedAt `json:"-"`
@@ -137,6 +170,10 @@ type Event struct {
 	Discount          decimal.Decimal  `json:"discount"`
 	AdditionalCharges decimal.Decimal  `json:"additional_charges"`
 	CancellationFee   decimal.Decimal  `json:"cancellation_fee"`
+	GSTRate           *decimal.Decimal `json:"gst_rate"`
+	GSTInclusive      bool             `json:"gst_inclusive"`
+	GSTState          string           `json:"gst_state"`
+	GSTInterstate     bool             `json:"gst_interstate"`
 	Status            string           `json:"status"`
 	Version           int              `json:"version"`
 	CreatedBy         uuid.UUID        `json:"created_by"`

@@ -13,12 +13,13 @@ import (
 	"github.com/shopspring/decimal"
 )
 
-// DejaVu is bundled because the standard PDF fonts have no ₹ sign.
+// Inter is bundled because the standard PDF fonts have no ₹ sign. The app has
+// the same files, so an invoice looks the same on screen and on paper.
 //
-//go:embed fonts/DejaVuSans.ttf
+//go:embed fonts/Inter-Regular.ttf
 var regular []byte
 
-//go:embed fonts/DejaVuSans-Bold.ttf
+//go:embed fonts/Inter-Bold.ttf
 var bold []byte
 
 type doc struct{ *fpdf.Fpdf }
@@ -117,136 +118,6 @@ func Money(v decimal.Decimal) string {
 	return sign + "₹" + whole + frac
 }
 
-func Invoice(v *app.InvoiceDoc, status string, revision int) ([]byte, error) {
-	d := newDoc("Invoice " + v.Number)
-	if status != "issued" {
-		d.SetFont("d", "B", 60)
-		d.SetTextColor(238, 238, 238)
-		d.TransformBegin()
-		d.TransformRotate(40, 105, 150)
-		d.Text(55, 160, strings.ToUpper(status))
-		d.TransformEnd()
-	}
-	d.font("B", 16)
-	d.CellFormat(110, 9, d.fit(v.Business.Name, 110), "", 0, "L", false, 0, "")
-	d.CellFormat(70, 9, "INVOICE", "", 1, "R", false, 0, "")
-	top := d.GetY()
-	d.muted(8.5)
-	for _, l := range []string{v.Business.Address, v.Business.Phone, v.Business.Email, prefix("Tax ID ", v.Business.TaxID)} {
-		if strings.TrimSpace(l) != "" {
-			d.MultiCell(105, 4.5, l, "", "L", false)
-		}
-	}
-	left := d.GetY()
-	d.SetY(top)
-	d.font("", 9)
-	d.CellFormat(width, 5, v.Number, "", 1, "R", false, 0, "")
-	d.CellFormat(width, 5, v.InvoiceDate.Format("2 January 2006"), "", 1, "R", false, 0, "")
-	d.muted(8)
-	d.CellFormat(width, 5, fmt.Sprintf("Version %d", revision), "", 1, "R", false, 0, "")
-	d.SetY(max(left, d.GetY()) + 4)
-	d.rule()
-	d.Ln(4)
-
-	top = d.GetY()
-	block := func(x float64, title string, lines ...string) float64 {
-		d.SetXY(x, top)
-		d.muted(8)
-		d.CellFormat(85, 5, title, "", 2, "L", false, 0, "")
-		for i, l := range lines {
-			if strings.TrimSpace(l) == "" {
-				continue
-			}
-			if i == 0 {
-				d.font("B", 10)
-			} else {
-				d.font("", 8.5)
-			}
-			d.SetX(x)
-			d.MultiCell(85, 4.8, l, "", "L", false)
-		}
-		return d.GetY()
-	}
-	guests := ""
-	if v.Event.Guests > 0 {
-		guests = fmt.Sprintf("%d guests", v.Event.Guests)
-	}
-	y1 := block(15, "Billed to", v.Customer.Name, v.Customer.Address, v.Customer.Phone, v.Customer.Email)
-	y2 := block(110, "Event", v.Event.Name, v.Event.Date.Format("2 January 2006"), v.Event.Location, guests)
-	d.SetXY(15, max(y1, y2)+6)
-
-	if v.Pricing == "agreed" {
-		w := []float64{120, 30, 30}
-		d.head(w, "LRL", "Included", "Quantity", "Unit")
-		for _, l := range v.Lines {
-			d.row(6.5, w, "LRL", false, l.Name, l.Quantity.String(), l.Unit)
-		}
-	} else {
-		w := []float64{74, 22, 22, 30, 32}
-		d.head(w, "LRLRR", "Item", "Quantity", "Unit", "Price", "Amount")
-		for _, l := range v.Lines {
-			d.row(6.5, w, "LRLRR", false, l.Name, l.Quantity.String(), l.Unit, Money(l.UnitPrice), Money(l.Total))
-		}
-	}
-	d.Ln(2)
-	d.rule()
-	d.Ln(3)
-	if d.GetY() > 225 {
-		d.AddPage()
-	}
-	line := func(label string, amt decimal.Decimal, always, strong bool) {
-		if amt.IsZero() && !always {
-			return
-		}
-		style, size, h := "", 9.0, 5.8
-		if strong {
-			style, size, h = "B", 11, 7.5
-		}
-		d.font(style, size)
-		d.SetX(105)
-		d.CellFormat(50, h, label, "", 0, "L", false, 0, "")
-		d.CellFormat(40, h, Money(amt), "", 1, "R", false, 0, "")
-	}
-	sub := "Subtotal"
-	if v.Pricing == "agreed" {
-		sub = "Agreed price"
-	}
-	line(sub, v.Subtotal, true, false)
-	line("Additional charges", v.Additional, false, false)
-	line("Discount", v.Discount.Neg(), false, false)
-	line("Total", v.Total, true, true)
-	line("Advance paid", v.Advances.Neg(), false, false)
-	line("Other payments", v.OtherPayments.Neg(), false, false)
-	line("Refunded", v.Refunds, false, false)
-	if v.Balance.IsNegative() {
-		line("Refund due", v.Balance.Neg(), true, true)
-	} else {
-		line("Balance due", v.Balance, true, true)
-	}
-	for _, t := range [][2]string{{"Payment terms", v.Terms}, {"Notes", v.Notes}} {
-		if strings.TrimSpace(t[1]) != "" {
-			d.Ln(4)
-			d.muted(8)
-			d.CellFormat(0, 5, t[0], "", 1, "L", false, 0, "")
-			d.font("", 9)
-			d.MultiCell(width, 4.8, t[1], "", "L", false)
-		}
-	}
-	if v.Footer != "" {
-		d.Ln(8)
-		d.muted(8.5)
-		d.MultiCell(width, 4.8, v.Footer, "", "C", false)
-	}
-	return d.bytes()
-}
-
-func prefix(p, s string) string {
-	if s == "" {
-		return ""
-	}
-	return p + s
-}
-
 func Report(r *app.Report, business string) ([]byte, error) {
 	d := newDoc("Financial report")
 	d.font("B", 15)
@@ -290,6 +161,18 @@ func Report(r *app.Report, business string) ([]byte, error) {
 	kv("Outstanding on events in this period", Money(r.EventsDue))
 	kv("Outstanding today, all events", Money(r.ReceivableNow))
 	kv("Bills not yet paid", Money(r.UnpaidExpenses))
+
+	if g := r.GST; g != nil {
+		d.section("GST on invoices issued in this period")
+		d.font("", 9)
+		kv("Invoices", fmt.Sprint(len(g.Invoices)))
+		kv("Taxable value", Money(g.Taxable))
+		kv("CGST / SGST / IGST", Money(g.CGST)+" / "+Money(g.SGST)+" / "+Money(g.IGST))
+		strong("Total GST", Money(g.Tax.Total))
+		if g.NotInvoiced > 0 {
+			kv("Finished GST events without an issued invoice", fmt.Sprint(g.NotInvoiced))
+		}
+	}
 
 	c := r.Counts
 	d.section("Events in this period")

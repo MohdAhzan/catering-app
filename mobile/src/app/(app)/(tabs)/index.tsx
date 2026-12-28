@@ -6,7 +6,7 @@ import { inr, isZero, range } from '@/lib/format';
 import { periodQuery, usePeriod } from '@/lib/period';
 import type { EventView, List, Report } from '@/lib/types';
 import { Amount, Button, Card, Empty, Icon, Item, LinkText, Load, Row, Screen, Section, T } from '@/ui/base';
-import { ProfitChart, Shares, TrendChart } from '@/ui/charts';
+import { Donut, ProfitChart, TrendChart } from '@/ui/charts';
 import { Bell, Compared, EventRow, PeriodButton } from '@/ui/shared';
 import { gap, useTheme } from '@/ui/theme';
 
@@ -65,11 +65,11 @@ function Money() {
               <Card key={k} style={{ flex: 1, gap: 2, paddingHorizontal: gap.m }}><T kind="small" tone="dim" lines={1}>{k}</T><T kind="head" num>{v}</T></Card>
             ))}
           </Row>
-          <Section title="Last 6 months"><Card><TrendChart data={r.monthly_trend} labels={r.labels} /></Card></Section>
+          <Section title="Last 6 months" action={<LinkText onPress={() => router.push('/insights')}>Price and profit</LinkText>}><Card><TrendChart choose data={r.monthly_trend} labels={r.labels} /></Card></Section>
           <Section title={r.basis === 'event' ? 'Profit by month' : 'Cash flow by month'}><Card><ProfitChart data={r.monthly_trend} /></Card></Section>
           {r.expense_categories.length ? (
             <Section title="Where the money went" action={<LinkText onPress={() => router.push('/reports')}>Full report</LinkText>}>
-              <Card><Shares rows={r.expense_categories.slice(0, 5)} onPress={(name) => router.push(`/report-expenses?category=${encodeURIComponent(name)}`)} /></Card>
+              <Card><Donut rows={r.expense_categories} total={r.totals.total_expenses} label={r.labels.expenses} onPress={(name) => router.push(`/report-expenses?category=${encodeURIComponent(name)}`)} /></Card>
             </Section>
           ) : null}
         </> : null}

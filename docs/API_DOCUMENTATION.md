@@ -36,6 +36,16 @@ Lists take `page` and `limit` and return `{data, total}`.
 | `GET /reports/financial` | `preset` or `from` + `to`; `basis=event` or `transaction`; `include_upcoming` |
 | `GET /reports/financial/pdf`, `/csv`, `/expenses?category=` | Same options |
 | `GET POST /files`, `GET DELETE /files/:id` | Receipts: multipart `file`, `entity_type`, `entity_id`, `filename`. JPEG, PNG, WebP or PDF, checked from the content |
+| `POST DELETE /settings/logo` | Upload field `file`: PNG or JPG, up to 5 MB |
+| `GET /settings/invoice-preview?layout=` | Sample invoice, drawn as below |
+| `GET /invoices/:id/preview?layout=&revision=` | The page as marks in millimetres, for drawing in the app. The PDF is drawn from the same marks |
+| `GET /invoices/:id/pdf?layout=` | `modern`, `classic`, `detailed` or `minimal`; the business default if left out |
+| `POST /items/bill-book` | Adds the 35 lines of the printed bill book; skips names that exist |
+| `GET /reports/insights` | Same options as financial. Per guest, by type, by customer, item prices |
+| `GET /reminders`, `PUT /reminders/settings` | The caller's own settings, reminders, and what the phone should show in the next 30 days (60 at most) |
+| `POST /reminders`, `PUT DELETE /reminders/:id` | `title`, `note`, `date`, `time`, `event_id`, `done` |
+| `PUT /settings/gst` | `enabled`, `gstin`, `rate`, `inclusive`, `sac`. Saving `/settings` never changes these |
+| `gst` on `POST PUT /events` | `enabled`, `rate`, `inclusive`, `state`. Leave out for the business default (new) or no change (edit) |
 | `GET /backups` | Last backup, file totals, Google Drive state. All `/backups` routes need `backups.download` |
 | `POST /backups` | `to`: `phone` or `drive`; `with_files`. Works in the background; one at a time |
 | `GET /backups/:id`, `/backups/:id/file` | Progress; the ZIP. Only for whoever started it, for one hour |

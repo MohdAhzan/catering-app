@@ -96,6 +96,16 @@ This saves the database and receipts to `backups/<time>/` and checks the files a
 
 To go live on a restored database: stop the API (`docker compose --profile full stop api`), rename the databases with `ALTER DATABASE … RENAME TO …` through `docker compose exec db psql -U catering postgres`, unpack `uploads.tar` into the uploads volume, then start the API again.
 
+## Invoices and reminders
+
+Partners set the company name, address, logo, bank details, signatory and usual layout under **More → Company and invoices**. Anyone who can print an invoice can pick another layout while viewing or sharing it. Issued invoices keep the details they were issued with.
+
+Reminders are under **More → Reminders**. They are shown by the phone itself, so they need no paid service, and are brought up to date whenever the app is opened.
+
+## GST
+
+Off by default. How it works and what it leaves out: [GST](docs/GST.md).
+
 ## Tests
 
 ```bash

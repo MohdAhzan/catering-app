@@ -7,7 +7,8 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { queryClient, restore, useSession } from '@/lib/api';
 import { Button, Empty } from '@/ui/base';
 import { Overlays } from '@/ui/overlays';
-import { loadMode, useTheme } from '@/ui/theme';
+import { checkAlerts, syncAlerts } from '@/lib/alerts';
+import { loadChartLook, loadMode, useTheme } from '@/ui/theme';
 
 export default function Layout() {
   const { c, isDark } = useTheme();
@@ -18,11 +19,18 @@ export default function Layout() {
     setOffline(!(await restore()));
   }, []);
   useEffect(() => {
+    void loadChartLook();
+    void checkAlerts();
     void loadMode().then(start);
     // Coming back to the app refreshes whatever is on screen.
-    const sub = AppState.addEventListener('change', (s) => focusManager.setFocused(s === 'active'));
+    const sub = AppState.addEventListener('change', (s) => {
+      focusManager.setFocused(s === 'active');
+      if (s === 'active') void checkAlerts(); // it may have been changed in the phone's settings
+    });
     return () => sub.remove();
   }, [start]);
+  // A signed-out phone must not go on showing the business's events.
+  useEffect(() => { if (ready && !user) void syncAlerts([]); }, [ready, user]);
 
   return (
     <QueryClientProvider client={queryClient}>

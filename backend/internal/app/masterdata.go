@@ -24,6 +24,8 @@ type Lookups struct {
 	PaymentMethods    []string                 `json:"payment_methods"`
 	Today             models.Date              `json:"today"`
 	BusinessName      string                   `json:"business_name"`
+	GST               LookupGST                `json:"gst"`
+	InvoiceLayout     string                   `json:"invoice_layout"`
 }
 
 // Lookups feeds every picker in the app; it contains nothing sensitive.
@@ -33,7 +35,7 @@ func (s *App) Lookups(ctx context.Context) (*Lookups, error) {
 	if err != nil {
 		return nil, err
 	}
-	out := Lookups{PaymentMethods: paymentMethods, Today: models.NewDate(today), BusinessName: st.BusinessName}
+	out := Lookups{PaymentMethods: paymentMethods, Today: models.NewDate(today), BusinessName: st.BusinessName, GST: lookupGST(st), InvoiceLayout: st.InvoiceLayout}
 	for _, q := range []any{&out.ItemCategories, &out.Units, &out.ExpenseCategories} {
 		if err := db.Order("sort, lower(name)").Find(q).Error; err != nil {
 			return nil, err
@@ -77,7 +79,7 @@ func (s *App) SaveLookup(ctx context.Context, a *Actor, kind string, id *uuid.UU
 		if err := oneOf("Used for", in.Scope, "event", "business", "both"); err != nil {
 			return nil, err
 		}
-		if err := oneOf("Report group", in.ReportGroup, "groceries", "labour", "transport", "equipment", "overhead", "miscellaneous", "other"); err != nil {
+		if err := oneOf("Report group", in.ReportGroup, "groceries", "labour", "transport", "equipment", "overhead", "miscellaneous", "other", groupGST); err != nil {
 			return nil, err
 		}
 		r := &models.ExpenseCategory{Sort: 100}
@@ -89,14 +91,18 @@ func (s *App) SaveLookup(ctx context.Context, a *Actor, kind string, id *uuid.UU
 		return nil, err
 	}
 	err := s.tx(ctx, func(tx *gorm.DB) error {
-		action, before := "create", models.JSON(nil)
+		action, before, old := "create", models.JSON(nil), ""
 		if id != nil {
 			if err := forUpdate(tx).First(row, "id = ?", *id).Error; err != nil {
 				return orNotFound(err, "Entry")
 			}
 			action, before = "update", toJSON(row)
+			old = groupOf(row)
 		}
 		set()
+		if (old == groupGST) != (groupOf(row) == groupGST) {
+			return Invalid("The report group for GST payments can't be changed or added here")
+		}
 		if err := tx.Save(row).Error; err != nil {
 			return orDuplicate(err, "That name already exists")
 		}
@@ -117,6 +123,8 @@ type CustomerInput struct {
 	Email   string `json:"email" binding:"max=200"`
 	Address string `json:"address" binding:"max=500"`
 	Notes   string `json:"notes" binding:"max=2000"`
+	// Absent = leave as it is; older apps don't send it.
+	TaxID *string `json:"tax_id"`
 }
 
 func (s *App) Customers(ctx context.Context, a *Actor, search string, p Page) (*List[models.Customer], error) {
@@ -163,7 +171,7 @@ func (s *App) Customer(ctx context.Context, a *Actor, id uuid.UUID) (*CustomerDe
 		billed, due := decimal.Zero, decimal.Zero
 		for _, e := range out.Events {
 			if committed(e.Status) {
-				billed, due = billed.Add(e.Financials.NetRevenue), due.Add(e.Financials.Outstanding)
+				billed, due = billed.Add(e.Financials.Total), due.Add(e.Financials.Outstanding)
 			}
 		}
 		out.TotalBilled, out.Outstanding = &billed, &due
@@ -188,6 +196,13 @@ func (s *App) SaveCustomer(ctx context.Context, a *Actor, id *uuid.UUID, in Cust
 	if in.Name == "" {
 		return nil, Invalid("Name is required")
 	}
+	if in.TaxID != nil {
+		no, err := cleanGSTIN(*in.TaxID)
+		if err != nil {
+			return nil, err
+		}
+		in.TaxID = &no
+	}
 	var c models.Customer
 	err := s.tx(ctx, func(tx *gorm.DB) error {
 		action, before := "create", any(nil)
@@ -199,6 +214,9 @@ func (s *App) SaveCustomer(ctx context.Context, a *Actor, id *uuid.UUID, in Cust
 		}
 		c.Name, c.Phone, c.Email = in.Name, cleanPhone(in.Phone), strings.TrimSpace(in.Email)
 		c.Address, c.Notes = strings.TrimSpace(in.Address), strings.TrimSpace(in.Notes)
+		if in.TaxID != nil {
+			c.TaxID = *in.TaxID
+		}
 		if err := tx.Save(&c).Error; err != nil {
 			return orDuplicate(err, "A customer with that phone number already exists")
 		}

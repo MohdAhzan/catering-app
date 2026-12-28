@@ -108,3 +108,17 @@ export async function upload(kind: 'expense' | 'payment' | 'event', id: string, 
   else form.append('file', { name: f.name, type: f.type, bytes: () => new File(f.uri).bytes() } as unknown as Blob);
   return (await request('/files', { method: 'POST', body: form })).json();
 }
+
+/** Sends a picture as the company logo. PNG keeps a see-through background. */
+export async function uploadLogo(a: ImagePicker.ImagePickerAsset) {
+  const form = new FormData();
+  if (Platform.OS === 'web') form.append('file', a.file ?? (await (await fetch(a.uri)).blob()), 'logo.png');
+  else {
+    const SIDE = 800;
+    let image = await ImageManipulator.manipulate(a.uri).renderAsync();
+    if (Math.max(image.width, image.height) > SIDE) image = await ImageManipulator.manipulate(image).resize(image.width > image.height ? { width: SIDE } : { height: SIDE }).renderAsync();
+    const out = await image.saveAsync({ format: SaveFormat.PNG });
+    form.append('file', { name: 'logo.png', type: 'image/png', bytes: () => new File(out.uri).bytes() } as unknown as Blob);
+  }
+  await request('/settings/logo', { method: 'POST', body: form });
+}

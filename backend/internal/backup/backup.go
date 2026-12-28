@@ -169,6 +169,10 @@ func addFile(ctx context.Context, z *zip.Writer, store storage.Store, key string
 }
 
 func invoices(ctx context.Context, tx pgx.Tx, z *zip.Writer) (int, error) {
+	var look app.Look
+	if err := tx.QueryRow(ctx, `SELECT s.invoice_layout, l.data FROM business_settings s LEFT JOIN business_logo l ON true`).Scan(&look.Layout, &look.Logo); err != nil {
+		return 0, err
+	}
 	rows, err := tx.Query(ctx, `SELECT i.number, i.status, r.revision, r.snapshot FROM invoices i
 		JOIN invoice_revisions r ON r.invoice_id = i.id AND r.revision = i.current_revision ORDER BY i.number`)
 	if err != nil {
@@ -187,7 +191,7 @@ func invoices(ctx context.Context, tx pgx.Tx, z *zip.Writer) (int, error) {
 		if err := json.Unmarshal(snap, &d); err != nil {
 			return n, err
 		}
-		b, err := pdf.Invoice(&d, status, rev)
+		b, err := pdf.Invoice(&d, status, rev, look).PDF(look.Logo)
 		if err != nil {
 			return n, fmt.Errorf("invoice %s: %w", number, err)
 		}

@@ -31,6 +31,11 @@ var png = []byte("\x89PNG\r\n\x1a\n0000000000")
 func busy(t *testing.T, p *client) {
 	t.Helper()
 	m := p.user("Manager One", "sub_admin")
+	if w := p.logo(picture(300, 100)); w.Code != 204 {
+		t.Fatal(w.Body)
+	}
+	p.ok("POST", "/reminders", obj{"title": "Order gas", "date": "2026-06-18", "time": "09:00"})
+	p.ok("PUT", "/reminders/settings", obj{"at_time": "07:00", "bills": true})
 	id := p.event("Wedding, \"big\"\nday ₹", "2026-06-20", obj{"manager_id": m.id})
 	p.ok("POST", "/events/"+id+"/items", obj{"items": []obj{{"catalog_item_id": p.item("Rice", "500"), "quantity": "100"}}})
 	p.pay(id, "advance", "20000", "2026-06-01")

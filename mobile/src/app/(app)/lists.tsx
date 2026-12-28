@@ -29,14 +29,14 @@ export default function Lists() {
       <Load q={q}>
         <Card flush>{rows.map((r, i) => {
           const x = r as Partial<ExpenseCategory>;
-          return <Item key={r.id} title={r.name} dim={!r.is_active} last={i === rows.length - 1} sub={[kind === 'expense' && `${scopes.find(([k]) => k === x.scope)?.[1]} · reported as ${groups.find(([k]) => k === x.report_group)?.[1].toLowerCase()}`, !r.is_active && 'Hidden'].filter(Boolean).join(' · ')}
+          return <Item key={r.id} title={r.name} dim={!r.is_active} last={i === rows.length - 1} sub={[kind === 'expense' && (x.report_group === 'gst' ? 'Business · not counted against profit' : `${scopes.find(([k]) => k === x.scope)?.[1]} · reported as ${groups.find(([k]) => k === x.report_group)?.[1].toLowerCase()}`), !r.is_active && 'Hidden'].filter(Boolean).join(' · ')}
             onPress={() => setAt({ id: r.id, name: r.name, is_active: r.is_active, scope: x.scope ?? 'both', report_group: x.report_group ?? 'other' })} />;
         })}</Card>
       </Load>
       <Sheet open={!!at} onClose={() => setAt(null)} title={at?.id ? 'Edit' : 'Add'} footer={<Button title="Save" busy={save.busy} disabled={!at?.name.trim()} onPress={() => void attempt(async () => { await save.run(at!); setAt(null); }, 'Saved')} />}>
         {at ? <>
           <Field label="Name" value={at.name} onChange={(name) => patch({ name })} autoFocus={!at.id} />
-          {kind === 'expense' ? <>
+          {kind === 'expense' && at.report_group === 'gst' ? <T kind="small" tone="dim">GST was never counted as income, so paying it does not reduce profit. It shows in the cash view.</T> : kind === 'expense' ? <>
             <View style={{ gap: gap.s }}><T kind="small" tone="dim">Used for</T><Chips options={scopes} value={at.scope as never} onChange={(scope) => patch({ scope })} /></View>
             <View style={{ gap: gap.s }}><T kind="small" tone="dim">Group in reports</T><Chips wrap options={groups} value={at.report_group as never} onChange={(report_group) => patch({ report_group })} /></View>
           </> : null}

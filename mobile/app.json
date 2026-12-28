@@ -38,6 +38,14 @@
           "cameraPermission": "Take photos of receipts to attach to expenses.",
           "microphonePermission": false
         }
+      ],
+      [
+        "expo-notifications",
+        {
+          "icon": "./assets/notification-icon.png",
+          "color": "#14424A",
+          "enableRemoteNotifications": false
+        }
       ]
     ],
     "scheme": "cateringmanager",

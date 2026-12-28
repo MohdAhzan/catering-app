@@ -265,6 +265,20 @@ func private(g *gin.RouterGroup, s *app.App) {
 		return nil, s.ReadNotifications(c.Request.Context(), a, &id)
 	}))
 
+	get("/reminders", func(c *gin.Context, a *app.Actor) (any, error) { return s.Reminders(c.Request.Context(), a) })
+	put("/reminders/settings", withBody(func(c *gin.Context, a *app.Actor, b models.ReminderSettings) (any, error) {
+		return s.SaveReminderSettings(c.Request.Context(), a, b)
+	}))
+	post("/reminders", withBody(func(c *gin.Context, a *app.Actor, b app.ReminderInput) (any, error) {
+		return s.SaveReminder(c.Request.Context(), a, nil, b)
+	}))
+	put("/reminders/:id", withIDBody(func(c *gin.Context, a *app.Actor, id uuid.UUID, b app.ReminderInput) (any, error) {
+		return s.SaveReminder(c.Request.Context(), a, &id, b)
+	}))
+	del("/reminders/:id", withID(func(c *gin.Context, a *app.Actor, id uuid.UUID) (any, error) {
+		return nil, s.DeleteReminder(c.Request.Context(), a, id)
+	}))
+
 	// Team
 	get("/users", func(c *gin.Context, a *app.Actor) (any, error) { return s.Users(c.Request.Context(), a) })
 	get("/users/assignable", func(c *gin.Context, a *app.Actor) (any, error) { return s.Assignable(c.Request.Context(), a) })
@@ -284,9 +298,25 @@ func private(g *gin.RouterGroup, s *app.App) {
 
 	// System
 	get("/settings", func(c *gin.Context, a *app.Actor) (any, error) { return s.Settings(c.Request.Context()) })
+	put("/settings/gst", withBody(func(c *gin.Context, a *app.Actor, b app.GSTInput) (any, error) {
+		return s.SaveGST(c.Request.Context(), a, b)
+	}))
 	put("/settings", withBody(func(c *gin.Context, a *app.Actor, b models.BusinessSettings) (any, error) {
 		return s.SaveSettings(c.Request.Context(), a, b)
 	}))
+	post("/settings/logo", func(c *gin.Context, a *app.Actor) (any, error) {
+		h, err := c.FormFile("file")
+		if err != nil {
+			return nil, app.Invalid("No file was sent")
+		}
+		f, err := h.Open()
+		if err != nil {
+			return nil, err
+		}
+		defer f.Close()
+		return nil, s.SaveLogo(c.Request.Context(), a, f)
+	})
+	del("/settings/logo", func(c *gin.Context, a *app.Actor) (any, error) { return nil, s.SaveLogo(c.Request.Context(), a, nil) })
 	get("/audit-logs", withQuery(func(c *gin.Context, a *app.Actor, q app.AuditFilter) (any, error) {
 		return s.AuditLogs(c.Request.Context(), a, q)
 	}))
@@ -304,6 +334,10 @@ func private(g *gin.RouterGroup, s *app.App) {
 	post("/items", withBody(func(c *gin.Context, a *app.Actor, b app.ItemInput) (any, error) {
 		return s.SaveItem(c.Request.Context(), a, nil, b)
 	}))
+	post("/items/bill-book", func(c *gin.Context, a *app.Actor) (any, error) {
+		n, err := s.AddBillItems(c.Request.Context(), a)
+		return gin.H{"added": n}, err
+	})
 	put("/items/:id", withIDBody(func(c *gin.Context, a *app.Actor, id uuid.UUID, b app.ItemInput) (any, error) {
 		return s.SaveItem(c.Request.Context(), a, &id, b)
 	}))
@@ -441,19 +475,43 @@ func private(g *gin.RouterGroup, s *app.App) {
 		}
 		return s.CompareInvoice(c.Request.Context(), a, id, q.From, q.To)
 	}))
-	get("/invoices/:id/pdf", withID(func(c *gin.Context, a *app.Actor, id uuid.UUID) (any, error) {
+	// The same drawing as a PDF, or as marks for the app to show on screen.
+	drawn := func(c *gin.Context, a *app.Actor, id uuid.UUID) (*app.InvoiceDoc, *pdf.Sheet, app.Look, int, error) {
 		n, _ := strconv.Atoi(c.Query("revision"))
 		d, rev, err := s.InvoiceForPrint(c.Request.Context(), a, id, n)
 		if err != nil {
-			return nil, err
+			return nil, nil, app.Look{}, 0, err
 		}
-		b, err := pdf.Invoice(d, rev.Status, rev.Revision)
+		l, err := s.InvoiceLook(c.Request.Context(), c.Query("layout"))
+		if err != nil {
+			return nil, nil, l, 0, err
+		}
+		return d, pdf.Invoice(d, rev.Status, rev.Revision, l), l, rev.Revision, nil
+	}
+	get("/invoices/:id/pdf", withID(func(c *gin.Context, a *app.Actor, id uuid.UUID) (any, error) {
+		d, sheet, l, rev, err := drawn(c, a, id)
 		if err != nil {
 			return nil, err
 		}
-		download(c, fmt.Sprintf("%s-v%d.pdf", d.Number, rev.Revision), "application/pdf", b)
+		b, err := sheet.PDF(l.Logo)
+		if err != nil {
+			return nil, err
+		}
+		download(c, fmt.Sprintf("%s-v%d.pdf", d.Number, rev), "application/pdf", b)
 		return nil, nil
 	}))
+	get("/invoices/:id/preview", withID(func(c *gin.Context, a *app.Actor, id uuid.UUID) (any, error) {
+		_, sheet, l, _, err := drawn(c, a, id)
+		return preview(sheet, l), err
+	}))
+	get("/settings/invoice-preview", func(c *gin.Context, a *app.Actor) (any, error) {
+		d, err := s.SampleInvoice(c.Request.Context(), a)
+		if err != nil {
+			return nil, err
+		}
+		l, err := s.InvoiceLook(c.Request.Context(), c.Query("layout"))
+		return preview(pdf.Invoice(d, "issued", 1, l), l), err
+	})
 
 	// Reports
 	get("/reports/financial", withQuery(func(c *gin.Context, a *app.Actor, q app.ReportQuery) (any, error) {
@@ -464,6 +522,9 @@ func private(g *gin.RouterGroup, s *app.App) {
 		Category string `form:"category"`
 	}) (any, error) {
 		return s.ReportExpenses(c.Request.Context(), a, q.ReportQuery, q.Category)
+	}))
+	get("/reports/insights", withQuery(func(c *gin.Context, a *app.Actor, q app.ReportQuery) (any, error) {
+		return s.Insights(c.Request.Context(), a, q)
 	}))
 	export := func(ext, ct string, render func(*app.Report, string) ([]byte, error)) handler {
 		return withQuery(func(c *gin.Context, a *app.Actor, q app.ReportQuery) (any, error) {
@@ -526,6 +587,14 @@ func private(g *gin.RouterGroup, s *app.App) {
 	}))
 }
 
+type previewBody struct {
+	*pdf.Sheet
+	Layout string `json:"layout"`
+	Logo   []byte `json:"logo"` // base64 PNG
+}
+
+func preview(s *pdf.Sheet, l app.Look) previewBody { return previewBody{s, l.Layout, l.Logo} }
+
 func download(c *gin.Context, name, ct string, b []byte) {
 	c.Header("Content-Disposition", mime.FormatMediaType("attachment", map[string]string{"filename": name}))
 	c.Data(200, ct, b)
@@ -564,10 +633,19 @@ func reportCSV(r *app.Report, business string) ([]byte, error) {
 		row(t.From.String(), t.To.String(), amt(t.Income), amt(t.Expenses), amt(t.Net))
 	}
 	row()
-	row("Event date", "Event", "Customer", "Status", "Revenue", "Expenses", "Profit", "Collected", "Outstanding", "Payment status", "Counted in totals")
+	row("Event date", "Event", "Customer", "Status", "Revenue", "GST", "Customer total", "Expenses", "Profit", "Collected", "Outstanding", "Payment status", "Counted in totals")
 	for _, e := range r.Events {
-		row(e.Date.String(), text(e.Name), text(e.Customer), e.Status, amt(e.NetRevenue), amt(e.Expenses), amt(e.Profit), amt(e.Collected),
+		row(e.Date.String(), text(e.Name), text(e.Customer), e.Status, amt(e.NetRevenue), amt(e.GST), amt(e.Total), amt(e.Expenses), amt(e.Profit), amt(e.Collected),
 			amt(e.Outstanding), e.PaymentStatus, strconv.FormatBool(e.Counted))
+	}
+	if g := r.GST; g != nil {
+		row()
+		row("GST invoices by invoice date")
+		row("Invoice", "Date", "Customer", "GSTIN", "Place of supply", "Rate %", "Taxable value", "CGST", "SGST/UTGST", "IGST", "Total GST", "Invoice value")
+		for _, i := range g.Invoices {
+			row(i.Number, i.Date.String(), text(i.Customer), i.GSTIN, i.Place, i.Rate.String(), amt(i.Taxable), amt(i.CGST), amt(i.SGST), amt(i.IGST), amt(i.Tax.Total), amt(i.Value))
+		}
+		row("Total", "", "", "", "", "", amt(g.Taxable), amt(g.CGST), amt(g.SGST), amt(g.IGST), amt(g.Tax.Total), amt(g.Value))
 	}
 	w.Flush()
 	return b.Bytes(), w.Error()

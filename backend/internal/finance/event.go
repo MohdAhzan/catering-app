@@ -36,6 +36,7 @@ type EventInput struct {
 	Expenses        D
 	Collected       D // advances + payments - refunds, net of corrections
 	Refunded        D
+	GST             *GST // nil = no GST on this event
 }
 
 type EventSummary struct {
@@ -44,7 +45,14 @@ type EventSummary struct {
 	BaseAmount        D      `json:"base_amount"`
 	AdditionalCharges D      `json:"additional_charges"`
 	Discount          D      `json:"discount"`
-	NetRevenue        D      `json:"net_revenue"`
+	NetRevenue        D      `json:"net_revenue"` // never includes GST
+	GSTRate           *D     `json:"gst_rate"`    // null = no GST
+	GSTInclusive      bool   `json:"gst_inclusive"`
+	CGST              D      `json:"cgst"`
+	SGST              D      `json:"sgst"`
+	IGST              D      `json:"igst"`
+	GST               D      `json:"gst"`
+	Total             D      `json:"total"` // what the customer owes: revenue + GST
 	Expenses          D      `json:"expenses"`
 	Profit            D      `json:"profit"`
 	Margin            *D     `json:"margin"` // percent; null when there is no revenue
@@ -81,10 +89,18 @@ func Event(in EventInput) EventSummary {
 		s.AdditionalCharges, s.Discount = decimal.Zero, decimal.Zero
 		s.BaseAmount, s.NetRevenue = in.CancellationFee, in.CancellationFee
 	}
+	s.Total = s.NetRevenue
+	if in.GST != nil {
+		// What is kept on a cancelled event is a round sum with the tax inside it.
+		s.GSTRate, s.GSTInclusive = &in.GST.Rate, in.GST.Inclusive || in.Status == Cancelled
+		t := in.GST.Split(s.NetRevenue, s.GSTInclusive)
+		s.NetRevenue, s.CGST, s.SGST, s.IGST, s.GST = t.Taxable, t.CGST, t.SGST, t.IGST, t.Total
+		s.Total = t.Taxable.Add(t.Total)
+	}
 	s.Profit = s.NetRevenue.Sub(in.Expenses)
 	s.Margin = Margin(s.Profit, s.NetRevenue)
 
-	balance := s.NetRevenue.Sub(in.Collected)
+	balance := s.Total.Sub(in.Collected)
 	if balance.IsPositive() {
 		s.Outstanding = balance
 	} else {
@@ -93,7 +109,7 @@ func Event(in EventInput) EventSummary {
 	switch {
 	case !in.Collected.IsPositive() && in.Refunded.IsPositive():
 		s.PaymentStatus = "refunded"
-	case !s.NetRevenue.IsPositive() && in.Collected.IsZero():
+	case !s.Total.IsPositive() && in.Collected.IsZero():
 		s.PaymentStatus = "nothing_due"
 	case !in.Collected.IsPositive():
 		s.PaymentStatus = "unpaid"

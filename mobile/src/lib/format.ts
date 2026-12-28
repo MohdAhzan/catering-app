@@ -83,7 +83,7 @@ export function relativeDay(d: string, today: string): string {
 
 export const label = (s: string) => {
   const t = s.replace(/_/g, ' ');
-  return ({ upi: 'UPI', 'nothing due': 'Nothing due' } as Record<string, string>)[t] ?? t.charAt(0).toUpperCase() + t.slice(1);
+  return ({ upi: 'UPI', 'nothing due': 'Nothing due' } as Record<string, string>)[t] ?? (t.charAt(0).toUpperCase() + t.slice(1)).replace(/\b(gst|cgst|sgst|igst|sac)\b/gi, (x) => x.toUpperCase());
 };
 
 /** Random UUID used to recognise a repeated tap; it is not a secret. */
@@ -92,3 +92,22 @@ export const uuid = () =>
 
 /** "per plate", or "fixed price" for the built-in "fixed" unit. */
 export const perUnit = (unit?: string) => (!unit ? '' : /^fixed/i.test(unit) ? 'fixed price' : `per ${unit}`);
+
+/** Reads a time the way people type it ("8", "8:30", "6 pm", "18.30") as "HH:MM", or null. */
+export function parseTime(s: string): string | null {
+  const m = /^\s*(\d{1,2})(?:[:. ]?(\d{2}))?\s*([ap])?\.?\s*m?\.?\s*$/i.exec(s);
+  if (!m) return null;
+  let h = Number(m[1]);
+  const min = Number(m[2] ?? 0);
+  if (m[3]) {
+    if (h < 1 || h > 12) return null;
+    h = (h % 12) + (m[3].toLowerCase() === 'p' ? 12 : 0);
+  }
+  return h > 23 || min > 59 ? null : `${String(h).padStart(2, '0')}:${String(min).padStart(2, '0')}`;
+}
+
+/** "18:30" as "6:30 pm". */
+export const clock = (t: string) => {
+  const [h = 0, m = 0] = t.split(':').map(Number);
+  return `${h % 12 || 12}${m ? ':' + String(m).padStart(2, '0') : ''} ${h < 12 ? 'am' : 'pm'}`;
+};

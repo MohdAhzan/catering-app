@@ -18,6 +18,13 @@ export const quickActions: Feature[] = [
 
 export const menu: { title: string; items: Feature[] }[] = [
   {
+    title: 'Every day',
+    items: [
+      { title: 'Reminders', sub: 'Events, payments and your own', icon: 'alarm-outline', href: '/reminders', any: [] },
+      { title: 'Price and profit', sub: 'Charts by guest, item, customer and event type', icon: 'bar-chart-outline', href: '/insights', any: ['reports.view'] },
+    ],
+  },
+  {
     title: 'Money',
     items: [
       { title: 'Invoices', icon: 'document-text-outline', href: '/invoices', any: ['invoices.view'] },
@@ -30,6 +37,7 @@ export const menu: { title: string; items: Feature[] }[] = [
     items: [
       { title: 'Item catalog', sub: 'Food, services and prices', icon: 'restaurant-outline', href: '/catalog', any: ['items.view'] },
       { title: 'Categories and units', icon: 'pricetags-outline', href: '/lists', any: ['items.update', 'business_expenses.manage'] },
+      { title: 'GST', sub: 'Turn on or off, GSTIN and rate', icon: 'calculator-outline', href: '/gst', any: ['settings.manage'] },
       { title: 'Customers', icon: 'people-outline', href: '/customers', any: ['customers.view'] },
     ],
   },
@@ -44,9 +52,9 @@ export const menu: { title: string; items: Feature[] }[] = [
   {
     title: 'App',
     items: [
-      { title: 'Business settings', icon: 'settings-outline', href: '/settings', any: ['settings.manage'] },
+      { title: 'Company and invoices', sub: 'Name, address, logo, bank details, invoice layout', icon: 'storefront-outline', href: '/settings', any: ['settings.manage'] },
       { title: 'Backup', sub: 'Save a copy to this phone or Google Drive', icon: 'cloud-upload-outline', href: '/backup', any: ['backups.download'] },
-      { title: 'My profile', sub: 'Password and appearance', icon: 'person-outline', href: '/profile', any: [] },
+      { title: 'My profile', sub: 'Password, appearance and chart colours', icon: 'person-outline', href: '/profile', any: [] },
     ],
   },
 ];

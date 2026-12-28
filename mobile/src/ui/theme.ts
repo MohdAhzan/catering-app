@@ -40,3 +40,33 @@ export const radius = { s: 10, m: 14, l: 20 };
 export const TAP = 48;
 /** Keeps lines readable on tablets. */
 export const MAX_WIDTH = 720;
+
+// ── Chart colours ───────────────────────────────────────────────────────────
+
+// Money in, money out, then the slices of a breakdown. Each set was checked for
+// colour-blind readers in light and dark; keep the order, and check again if one changes.
+const chartThemes = {
+  ocean: { light: ['#257de0', '#f47230', '#00b894', '#f2a600', '#ee7fac'], dark: ['#338ced', '#e76624', '#00a888', '#d28e05', '#e24d8b'] },
+  emerald: { light: ['#00a383', '#f47230', '#6a4ce2', '#f2a600', '#257de0'], dark: ['#00a888', '#e76624', '#9887ef', '#d28e05', '#338ced'] },
+  violet: { light: ['#6a4ce2', '#f2a600', '#257de0', '#ee7fac', '#008a17'], dark: ['#9887ef', '#d28e05', '#338ced', '#e24d8b', '#0aac23'] },
+} as const;
+export type ChartTheme = keyof typeof chartThemes;
+export type ChartStyle = 'bars' | 'lines' | 'area';
+export const CHART_THEMES = [['ocean', 'Ocean'], ['emerald', 'Emerald'], ['violet', 'Violet']] as const satisfies readonly (readonly [ChartTheme, string])[];
+export const CHART_STYLES = [['bars', 'Bars'], ['lines', 'Lines'], ['area', 'Area']] as const satisfies readonly (readonly [ChartStyle, string])[];
+
+export const useChartLook = create<{ theme: ChartTheme; style: ChartStyle }>(() => ({ theme: 'ocean', style: 'bars' }));
+export const setChartLook = (v: Partial<{ theme: ChartTheme; style: ChartStyle }>) => {
+  useChartLook.setState(v);
+  if (v.theme) void storage.set('chart_theme', v.theme);
+  if (v.style) void storage.set('chart_style', v.style);
+};
+export const loadChartLook = async () => {
+  const [t, s] = [await storage.get('chart_theme'), await storage.get('chart_style')];
+  useChartLook.setState({ ...(t && t in chartThemes ? { theme: t as ChartTheme } : {}), ...(CHART_STYLES.some(([k]) => k === s) ? { style: s as ChartStyle } : {}) });
+};
+export function useChartColors(of?: ChartTheme): readonly string[] {
+  const chosen = useChartLook((s) => s.theme);
+  const { isDark } = useTheme();
+  return chartThemes[of ?? chosen][isDark ? 'dark' : 'light'];
+}

@@ -85,7 +85,7 @@ export function Item({ icon, title, sub, right, onPress, last, tone, dim }: {
         <T tone={tone ?? 'text'} lines={2} style={{ fontWeight: '500' }}>{title}</T>
         {typeof sub === 'string' ? (sub ? <T kind="small" tone="dim" lines={2}>{sub}</T> : null) : sub}
       </View>
-      {right ?? (onPress ? <Icon name="chevron-forward" size={18} color={c.dim} /> : null)}
+      {right !== undefined ? right : (onPress ? <Icon name="chevron-forward" size={18} color={c.dim} /> : null)}
     </Pressable>
   );
 }

@@ -1,9 +1,10 @@
 import { useState } from 'react';
+import { Pressable, View } from 'react-native';
 import { logout, send, useSession } from '@/lib/api';
-import { Button, Card, Line, Screen, Section, T } from '@/ui/base';
+import { Button, Card, Line, Row, Screen, Section, T } from '@/ui/base';
 import { Field, Segments } from '@/ui/inputs';
 import { attempt } from '@/ui/overlays';
-import { setMode, useMode } from '@/ui/theme';
+import { CHART_THEMES, gap, setChartLook, setMode, useChartColors, useChartLook, useMode, useTheme, type ChartTheme } from '@/ui/theme';
 
 export default function Profile() {
   const user = useSession((s) => s.user);
@@ -20,6 +21,7 @@ export default function Profile() {
     <Screen title="My profile">
       <Card><Line k="Name">{user?.name ?? ''}</Line><Line k="Email">{user?.email ?? ''}</Line><Line k="Role">{user?.role ?? ''}</Line></Card>
       <Section title="Appearance"><Segments options={[['system', 'Same as phone'], ['light', 'Light'], ['dark', 'Dark']]} value={mode} onChange={setMode} /></Section>
+      <Section title="Chart colours"><Row style={{ gap: gap.m }}>{CHART_THEMES.map(([k, name]) => <Swatch key={k} theme={k} name={name} />)}</Row></Section>
       <Section title="Change password">
         <Card>
           <Field label="Current password" value={current} onChange={setCurrent} secure complete="current-password" />
@@ -29,5 +31,17 @@ export default function Profile() {
         </Card>
       </Section>
     </Screen>
+  );
+}
+
+function Swatch({ theme, name }: { theme: ChartTheme; name: string }) {
+  const { c } = useTheme();
+  const on = useChartLook((s) => s.theme === theme);
+  return (
+    <Pressable accessibilityRole="radio" accessibilityState={{ checked: on }} accessibilityLabel={`${name} chart colours`} onPress={() => setChartLook({ theme })}
+      style={{ flex: 1, alignItems: 'center', gap: gap.s, padding: gap.m, borderRadius: 14, borderWidth: 2, borderColor: on ? c.brand : c.line, backgroundColor: c.card }}>
+      <Row style={{ alignItems: 'flex-end', gap: 3, height: 34 }}>{useChartColors(theme).map((x, i) => <View key={x} style={{ width: 8, height: [22, 32, 16, 26, 12][i], borderRadius: 2, backgroundColor: x }} />)}</Row>
+      <T kind="small" style={{ fontWeight: on ? '700' : '400' }}>{name}</T>
+    </Pressable>
   );
 }

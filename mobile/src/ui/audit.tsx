@@ -5,7 +5,7 @@ import { Row, T } from './base';
 import { Sheet } from './overlays';
 import { gap, useTheme } from './theme';
 
-const MONEY = /(amount|price|total|charges|discount|fee|subtotal|balance|advances|payments|refunds|signed)$/;
+const MONEY = /(amount|price|total|charges|discount|fee|subtotal|balance|advances|payments|refunds|signed|taxable|gst)$/;
 const HIDE = /(^|\.)(id|version|updated_at|created_at|.*_id|created_by|recorded_by|received_by|attachments|snapshot|occurrences)$/;
 
 function show(field: string, v: unknown): string {
